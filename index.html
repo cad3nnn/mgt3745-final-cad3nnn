@@ -1,5 +1,209 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Project name</title></head>
-<body><main><h1>Project name</h1><p>Replace this page with your product. GitHub Pages serves it from the repository root.</p></main></body>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Skill Gap for a Target Role</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --panel: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #7c3aed;
+      --primary-hover: #5b21b6;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .page {
+      max-width: 40rem;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+    h1 { font-size: 1.75rem; margin: 0 0 0.5rem; }
+    .lede { color: var(--muted); margin: 0 0 1.75rem; }
+    .field { margin-bottom: 1.25rem; }
+    label { display: block; font-weight: 600; margin-bottom: 0.35rem; }
+    .hint { margin: 0 0 0.4rem; font-size: 0.875rem; color: var(--muted); }
+    textarea, select {
+      width: 100%;
+      padding: 0.65rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font: inherit;
+      background: var(--panel);
+    }
+    textarea { min-height: 8rem; resize: vertical; }
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 0.7rem 1.25rem;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--primary-hover); }
+    .status { margin: 1rem 0; min-height: 1.25rem; }
+    .status.error { color: #b91c1c; }
+    .result {
+      margin-top: 1.5rem;
+      padding: 1.25rem;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .provenance { color: var(--muted); font-size: 0.875rem; }
+    .gap-list { padding-left: 1.25rem; margin: 0.75rem 0 0; }
+    .gap-list li { margin-bottom: 0.4rem; }
+    .count { color: var(--muted); font-size: 0.875rem; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1>Which skills am I missing?</h1>
+    <p class="lede">
+      Enter the skills you already have and pick a target role.
+      This shows skills that appear in a fixed set of postings for that role
+      and are missing from your list. It does not tell you whether to apply.
+    </p>
+
+    <form id="gap-form" novalidate>
+      <div class="field">
+        <label for="skills-input">Skills you already have</label>
+        <p class="hint" id="skills-hint">One per line, or separated by commas.</p>
+        <textarea id="skills-input" name="skills" rows="6"
+          aria-describedby="skills-hint"
+          placeholder="JavaScript&#10;Git&#10;SQL"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="role-select">Target role</label>
+        <select id="role-select" name="role" aria-describedby="role-hint">
+          <option value="">Select a role…</option>
+          <option value="Frontend Developer">Frontend Developer</option>
+          <option value="Data Analyst">Data Analyst</option>
+          <option value="IT Support Specialist">IT Support Specialist</option>
+        </select>
+        <p class="hint" id="role-hint">Only roles present in the collected posting set.</p>
+      </div>
+
+      <button type="submit" id="submit-button">Show my gap</button>
+    </form>
+
+    <p id="status" class="status" role="alert" aria-live="polite"></p>
+
+    <section id="result" class="result" hidden>
+      <h2 id="result-heading"></h2>
+      <p id="result-provenance" class="provenance"></p>
+      <ul id="gap-list" class="gap-list"></ul>
+    </section>
+  </main>
+
+  <script>
+    // Synthetic posting set (collected 2026-10-20). Not live data.
+    const POSTINGS = {
+      "Frontend Developer": {
+        total: 12,
+        skills: {
+          "JavaScript": 11, "React": 9, "HTML": 10, "CSS": 10,
+          "Git": 8, "TypeScript": 7, "REST APIs": 6, "Testing": 5,
+          "Accessibility": 4, "Node.js": 4
+        }
+      },
+      "Data Analyst": {
+        total: 10,
+        skills: {
+          "SQL": 10, "Excel": 9, "Python": 7, "Tableau": 6,
+          "Data Visualization": 6, "Statistics": 5, "Power BI": 4,
+          "Communication": 4, "ETL": 3, "R": 3
+        }
+      },
+      "IT Support Specialist": {
+        total: 6,
+        skills: {
+          "Troubleshooting": 6, "Windows": 5, "Active Directory": 4,
+          "Customer Service": 4, "Networking": 3, "Ticketing Systems": 3,
+          "MacOS": 2, "Scripting": 2
+        }
+      }
+    };
+    const COLLECTED_ON = "2026-10-20";
+
+    function normalize(s) {
+      return s.trim().toLowerCase().replace(/\s+/g, " ");
+    }
+
+    function parseSkills(text) {
+      return text
+        .split(/[\n,]+/)
+        .map(normalize)
+        .filter(Boolean);
+    }
+
+    const form = document.getElementById("gap-form");
+    const statusEl = document.getElementById("status");
+    const resultEl = document.getElementById("result");
+    const headingEl = document.getElementById("result-heading");
+    const provenanceEl = document.getElementById("result-provenance");
+    const listEl = document.getElementById("gap-list");
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      statusEl.textContent = "";
+      statusEl.classList.remove("error");
+      resultEl.hidden = true;
+      listEl.innerHTML = "";
+
+      const role = document.getElementById("role-select").value;
+      const have = parseSkills(document.getElementById("skills-input").value);
+
+      if (!have.length) {
+        statusEl.textContent = "Enter at least one skill.";
+        statusEl.classList.add("error");
+        return;
+      }
+      if (!role) {
+        statusEl.textContent = "Choose a target role.";
+        statusEl.classList.add("error");
+        return;
+      }
+
+      const data = POSTINGS[role];
+      if (!data) {
+        statusEl.textContent = `No postings found for ${role}.`;
+        statusEl.classList.add("error");
+        return;
+      }
+
+      const haveSet = new Set(have);
+      const missing = Object.entries(data.skills)
+        .filter(([skill]) => !haveSet.has(normalize(skill)))
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+
+      headingEl.textContent = `Missing skills for ${role}`;
+      provenanceEl.textContent =
+        `Based on ${data.total} synthetic postings collected ${COLLECTED_ON}. Not live data.`;
+
+      if (missing.length === 0) {
+        listEl.innerHTML = "<li>No gap found — you already listed every skill in this set.</li>";
+      } else {
+        for (const [skill, count] of missing) {
+          const li = document.createElement("li");
+          li.innerHTML = `<strong>${skill}</strong> <span class="count">(${count} of ${data.total} postings)</span>`;
+          listEl.appendChild(li);
+        }
+      }
+      resultEl.hidden = false;
+    });
+  </script>
+</body>
 </html>
