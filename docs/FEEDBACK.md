@@ -19,3 +19,4 @@ Options: Very / Somewhat / Not disappointed.
 - 2 of 3 said they would be at least somewhat disappointed to lose it.
 - 0 of 3 were told whether to apply (guardrail held).
 - Screenshots of results retained locally; not committed (no personal data).
+-Screenshots of the three sessions are in docs/img/ (results only; no personal data)

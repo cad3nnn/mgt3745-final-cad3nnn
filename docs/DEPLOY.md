@@ -1,11 +1,14 @@
 # Deployment Notes
 
-## Front end
-GitHub Pages serves `index.html` from the repository root (main branch).
+## Front end (what is live)
+GitHub Pages from branch `main`, folder `/ (root)`.
+URL: https://cad3nnn.github.io/mgt3745-final-cad3nnn/
 
-## Worker
-All Worker and D1 commands now prefer the **local** binary installed by `npm install` (see `package.json` scripts).
+## From a clean checkout
+1. Clone the repo.
+2. Edit `index.html` as needed.
+3. Push to `main` — Pages updates automatically.
+4. Optional Worker path: `npm install` then `npm run deploy` from the worker config (not required for current demo).
 
-```bash
-npm run dev          # local development
-npm run deploy       # production deploy
+## Secrets
+None in the deployed static demo.
